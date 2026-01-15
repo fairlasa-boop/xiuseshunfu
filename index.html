@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>锈色公寓</title>
+    <style>
+        :root {
+            --bg-color: #0d0d0d;
+            --text-main: #a8a8a8;
+            --accent: #8b0000;
+            --highlight: #d4af37;
+            --border: 2px solid #333;
+            --font: 'Courier New', Courier, monospace;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+        /* 黑化模式 */
+        body.blackened {
+            --bg-color: #1a0505;
+            --text-main: #ff4d4d;
+            --border: 3px solid #ff0000;
+            text-shadow: 2px 2px 0px #000;
+        }
+
+        #game-container {
+            width: 900px;
+            height: 650px;
+            border: 4px double #555;
+            background: #050505;
+            display: grid;
+            grid-template-rows: 40px 1fr 180px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.95);
+            position: relative;
+        }
+        
+        /* Menu */
+        #menu-bar {
+            background: #1a1a1a;
+            border-bottom: var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 15px;
+            font-size: 0.9em;
+        }
+        .sys-btn {
+            background: transparent; border: 1px solid #444; color: #888;
+            padding: 3px 10px; cursor: pointer; margin-right: 5px; transition: 0.2s;
+        }
+        .sys-btn:hover { background: #444; color: white; border-color: #777; }
+        .danger-text { color: red !important; animation: pulse 0.8s infinite; font-weight: bold; }
+
+        /* Scene Area */
+        #scene-display {
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            overflow-y: auto;
+            position: relative;
+        }
+        .scene-title { font-size: 1.8em; margin-bottom: 20px; border-bottom: 1px solid #333; width: 100%; padding-bottom: 10px; color: var(--highlight); }
+        .scene-desc { font-size: 1.1em; line-height: 1.8; margin-bottom: 30px; color: #ccc; max-width: 80%; }
+        
+        /* Characters */
+        .char-container { display: flex; gap: 40px; margin-bottom: 30px; justify-content: center; align-items: flex-end; }
+        .char-box { 
+            border: 1px solid #333; padding: 15px; min-width: 110px; background: #0a0a0a; 
+            transition: transform 0.2s; position: relative;
+        }
+        .char-box:hover { transform: translateY(-5px); border-color: #666; }
+        .char-icon { font-size: 3.5em; display: block; margin-bottom: 10px; }
+        .char-name { font-size: 0.8em; color: #666; display: block; }
+        
+        /* Interaction Buttons */
+        .interact-area { display: flex; gap: 15px; flex-wrap: wrap; justify-content: center; width: 100%; }
+        .btn {
+            background: #1f1f1f; color: #ddd; border: 1px solid #444;
+            padding: 12px 25px; cursor: pointer; font-family: inherit; font-size: 1em;
+            transition: all 0.1s; position: relative; top: 0; box-shadow: 0 3px 0 #000;
+        }
+        .btn:hover { background: var(--accent); color: white; top: -1px; box-shadow: 0 4px 0 #000; }
+        .btn:active { top: 3px; box-shadow: 0 0 0 #000; transform: translateY(3px); }
+
+        /* Inventory & Log */
+        #bottom-panel {
+            border-top: var(--border);
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            background: #080808;
+        }
+        #log {
+            padding: 15px; font-size: 0.85em; overflow-y: auto;
+            border-right: var(--border); color: #666; font-style: italic;
+            background: #0c0c0c;
+        }
+        #inventory-container {
+            padding: 10px; display: flex; flex-direction: column;
+        }
+        #inv-header { font-size: 0.8em; color: #555; margin-bottom: 5px; display: flex; justify-content: space-between;}
+        #inventory {
+            display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; height: 100%;
+        }
+        .item { 
+            border: 1px solid #444; padding: 8px 12px; font-size: 0.85em; 
+            color: var(--highlight); background: #151515; cursor: pointer;
+            transition: 0.2s; user-select: none;
+        }
+        .item:hover { border-color: var(--highlight); background: #222; }
+        .item.selected { 
+            background: var(--highlight); color: black; border-color: white; 
+            box-shadow: 0 0 10px var(--highlight); animation: pulse 1s infinite;
+        }
+
+        /* Overlays */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.98); display: none;
+            flex-direction: column; justify-content: center; align-items: center; z-index: 100;
+        }
+        .overlay h2 { color: white; border-bottom: 1px solid #444; padding-bottom: 15px; margin-bottom: 20px;}
+        
+        /* Gallery */
+        #gallery-content { display: flex; gap: 30px; }
+        .gallery-card { 
+            border: 1px solid #333; padding: 25px; text-align: center; width: 140px; 
+            opacity: 0.2; filter: grayscale(100%); transition: 0.5s;
+        }
+        .gallery-card.unlocked { opacity: 1; filter: none; border-color: var(--highlight); box-shadow: 0 0 20px rgba(212, 175, 55, 0.2); }
+        .end-icon { font-size: 4em; display: block; margin-bottom: 15px; }
+
+        /* Save Slots */
+        .slot-btn {
+            width: 350px; padding: 15px; margin: 8px; background: #111; 
+            border: 1px solid #444; color: #888; text-align: left; cursor: pointer;
+            display: flex; justify-content: space-between;
+        }
+        .slot-btn:hover { border-color: var(--highlight); color: white; }
+
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+        @keyframes shake { 0% { transform: translate(3px, 3px) } 25% { transform: translate(-3px, -3px) } 50% { transform: translate(3px, -3px) } 75% { transform: translate(-3px, 3px) } 100% { transform: translate(0) } }
+        .shake-screen { animation: shake 0.3s; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="menu-bar">
+        <div>
+            <button class="sys-btn" onclick="openSaveMenu()">存档</button>
+            <button class="sys-btn" onclick="openLoadMenu()">读档</button>
+            <button class="sys-btn" onclick="showGallery()">结局收藏</button>
+            <button class="sys-btn" onclick="resetGame(true)">重置</button>
+        </div>
+        <div style="font-weight:bold; font-size:0.9em;">
+            <span id="location-name">...</span> | <span id="sanity-meter">SAN: 100</span>
+        </div>
+    </div>
+
+    <div id="scene-display"></div>
+
+    <div id="bottom-panel">
+        <div id="log">
+            <div>欢迎来到锈色公寓。</div>
+            <div style="color:var(--highlight)">> 提示：点击两个物品可以尝试[合成]。</div>
+        </div>
+        <div id="inventory-container">
+            <div id="inv-header">
+                <span>物品栏</span>
+                <span id="combine-msg" style="color:#666; font-size:0.9em">点击物品选择</span>
+            </div>
+            <div id="inventory"></div>
+        </div>
+    </div>
+
+    <div id="death-overlay" class="overlay">
+        <h1 style="color:#ff3333; font-size:3em; margin-bottom:10px;">理智断裂</h1>
+        <p style="color:#888;">你变成了它们的一部分。</p>
+        <div style="margin-top:30px;">
+            <button class="btn" onclick="location.reload()">重新开始</button>
+            <button class="btn" style="border-color:red; color:red" onclick="chooseDarkness()">彻底黑化</button>
+        </div>
+    </div>
+
+    <div id="gallery-overlay" class="overlay">
+        <h2>结局收藏册</h2>
+        <div id="gallery-content"></div>
+        <button class="btn" style="margin-top:30px;" onclick="closeOverlay('gallery-overlay')">关闭</button>
+    </div>
+
+    <div id="save-load-overlay" class="overlay">
+        <h2 id="sl-title">存档管理</h2>
+        <div id="sl-slots"></div>
+        <button class="btn" style="margin-top:20px;" onclick="closeOverlay('save-load-overlay')">取消</button>
+    </div>
+</div>
+
+<script>
+    // --- 游戏配置与状态 ---
+    const APP_VERSION = "8.0"; 
+    
+    // 合成配方表
+    const recipes = {
+        "永远的队长奖杯+蓝色的驴毛": { result: "蓝发诅咒人偶", msg: "你把蓝发缠在奖杯上。它看起来像极了那个被霸凌的驴。" },
+        "蓝色的驴毛+永远的队长奖杯": { result: "蓝发诅咒人偶", msg: "你把蓝发缠在奖杯上。它看起来像极了那个被霸凌的驴。" },
+        
+        // 劣质打火机融化冰块
+        "打火机+冰冻的钥匙": { result: "生锈钥匙", msg: "你用打火机强行烤化了冰块。钥匙拿到了，但劣质打火机的油也烧干了（失去打火机）。" },
+        "冰冻的钥匙+打火机": { result: "生锈钥匙", msg: "你用打火机强行烤化了冰块。钥匙拿到了，但劣质打火机的油也烧干了（失去打火机）。" }
+    };
+
+    const defaultState = {
+        location: 'hallway',
+        sanity: 100,
+        isBlackened: false,
+        inventory: [],
+        selectedItem: null,
+        flags: {
+            trophyStolen: false, 
+            fridgeOpened: false,
+            hasFrozenKey: false, 
+            skeletonDistracted: false, 
+            cowReleased: false,
+            pigFainted: false, 
+            bathroomChaos: false,
+            ratsDead: false
+        }
+    };
+    
+    let state = JSON.parse(JSON.stringify(defaultState));
+    
+    let achievements = { A: false, B: false, C: false };
+    const savedVersion = localStorage.getItem('rusty_version');
+    
+    if (savedVersion !== APP_VERSION) {
+        localStorage.removeItem('rusty_achievements');
+        localStorage.setItem('rusty_version', APP_VERSION);
+    } else {
+        achievements = JSON.parse(localStorage.getItem('rusty_achievements')) || { A: false, B: false, C: false };
+    }
+
+    // --- 场景数据 ---
+    const scenes = {
+        hallway: {
+            title: "阴冷走廊",
+            desc: "墙壁渗出黑色的水。你能感觉到四面八方的恶意。",
+            getDesc: () => state.isBlackened ? "走廊充满了甜美的血腥味。" : "墙壁渗出黑色的水。你能感觉到四面八方的恶意。",
+            options: [
+                { text: "行政办公室 (敲打声)", target: 'office' },
+                { text: "色欲猪的房间 (电视声)", target: 'bedroom' },
+                { text: "公共浴室 (水声)", target: 'bathroom' },
+                { text: "杂物柜 (尖叫声)", target: 'closet' },
+                { text: "公寓出口", target: 'entrance' }
+            ]
+        },
+        office: {
+            title: "行政办公室",
+            render: () => {
+                if(state.isBlackened && state.flags.ratsDead) 
+                    return `<div class="scene-desc" style="color:red">老鼠已经变成了肉泥。疯牛不知去向。</div>`;
+                
+                let html = `<div class="char-container">
+                    <div class="char-box"><span class="char-icon">🐀👮</span><span class="char-name">湖北鼠</span></div>
+                    <div class="char-box"><span class="char-icon">🐴🔵</span><span class="char-name">弟弟驴</span></div>
+                    <div class="char-box"><span class="char-icon">🐀🕶️</span><span class="char-name">山东鼠</span></div>
+                    <div class="char-box" style="border-color:#800"><span class="char-icon">🐂🔒</span><span class="char-name">疯牛(柜中)</span></div>
+                </div>`;
+                html += `<div class="scene-desc">湖北鼠正用“队长奖杯”疯狂殴打驴。疯牛在柜子里怒吼：“蠢货！别给我们丢脸！”</div>`;
+                return html;
+            },
+            getOptions: () => {
+                if (state.isBlackened) {
+                    if (state.flags.ratsDead) return [{ text: "返回走廊", target: 'hallway' }];
+                    return [{ text: "[暴力] 砸碎老鼠", action: () => { log("你用奖杯砸烂了老鼠。疯牛撞开柜子跑了。"); state.flags.ratsDead = true; state.flags.cowReleased = true; } }];
+                }
+                return [
+                    { text: "劝阻湖北鼠", action: () => { log("湖北鼠反手给了你一耳光。"); decreaseSanity(15); } },
+                    { text: "偷走“永远的队长奖杯”", req: () => !state.flags.trophyStolen, action: () => { log("趁他们争吵，你偷走了那个沉重的奖杯。(可作为人偶底座)"); addItem("永远的队长奖杯"); state.flags.trophyStolen = true; } },
+                    { text: "拔驴的蓝发", req: () => !state.flags.hasBlueHair, action: () => {
+                        if(!state.flags.trophyStolen) { log("湖北鼠拿着奖杯把你打回来了！"); decreaseSanity(10); }
+                        else { log("驴疼得流泪。你获得了一撮蓝发。"); addItem("蓝色的驴毛"); state.flags.hasBlueHair = true; decreaseSanity(5); }
+                    }},
+                    { text: "打开保险柜", req: () => hasItem("生锈钥匙") && !state.flags.cowReleased, action: () => { 
+                        log("柜子开了。你拿到了监控录像带。"); 
+                        removeItem("生锈钥匙"); // 消耗钥匙
+                        addItem("疯牛录像带"); 
+                    }},
+                    { text: "返回走廊", target: 'hallway' }
+                ];
+            }
+        },
+        bedroom: {
+            title: "色欲猪的房间",
+            render: () => {
+                let html = `<div class="char-container"><div class="char-box"><span class="char-icon">🐷📺</span><span class="char-name">色欲猪</span></div></div>`;
+                html += `<div class="scene-desc">${state.flags.pigFainted ? "猪被吓晕了，房间里只有电视的雪花声。" : "猪死死盯着屏幕上偷拍的“兔兔录像”。角落里有一个迷你冰箱。"}</div>`;
+                return html;
+            },
+            getOptions: () => {
+                if (state.isBlackened) return [{ text: "[暴力] 烧死猪", req:()=>hasItem("打火机"), action:()=>{ log("猪变成了烤猪。"); addItem("兔兔的录像带"); state.flags.pigFainted=true; }}, { text: "返回", target: 'hallway' }];
+                
+                let opts = [];
+                if (!state.flags.pigFainted) {
+                    opts.push({ text: "抢遥控器", action: () => { log("猪把你推开。"); decreaseSanity(20); } });
+                    opts.push({ text: "偷换录像带(需疯牛带)", req: () => hasItem("疯牛录像带"), action: () => { 
+                        log("猪看到疯牛画面被吓晕了。你拿回了录像带。"); 
+                        removeItem("疯牛录像带"); // 消耗录像带
+                        addItem("兔兔的录像带"); 
+                        state.flags.pigFainted = true; 
+                    }});
+                }
+                // 冰箱交互
+                if (!state.flags.fridgeOpened) {
+                    opts.push({ text: "打开迷你冰箱", action: () => { log("冰箱里有一块冻着钥匙的冰块。"); state.flags.fridgeOpened = true; }});
+                } else if (!state.flags.hasFrozenKey) {
+                    opts.push({ text: "拿出冰块", action: () => { log("获得了冰块。(需要想办法融化它)"); addItem("冰冻的钥匙"); state.flags.hasFrozenKey = true; }});
+                }
+                
+                opts.push({ text: "返回走廊", target: 'hallway' });
+                return opts;
+            }
+        },
+        closet: {
+            title: "杂物柜",
+            render: () => {
+                return `<div class="char-container"><div class="char-box"><span class="char-icon">💀🔥</span><span class="char-name">尖叫骷髅</span></div></div>
+                <div class="scene-desc">${state.flags.skeletonDistracted ? "骷髅正疯狂地用刀扎那个蓝发人偶，一边扎一边咒骂。打火机掉在地上了。" : "骷髅手里玩弄着一个打火机，嘴里疯狂咒骂：“兔兔是我的！那个蓝头发的废物凭什么！我要烧死他！”"}</div>`;
+            },
+            getOptions: () => {
+                if(state.isBlackened) return [{ text: "[暴力] 拆散骷髅", action:()=>{ log("骷髅散架了。你捡起了打火机。"); addItem("打火机"); state.flags.skeletonDistracted=true; }}, { text: "返回", target: 'hallway' }];
+                
+                let opts = [];
+                if (!state.flags.skeletonDistracted) {
+                    opts.push({ text: "对话", action: () => { log("骷髅：你看什么看？你也想抢走兔兔吗？(点火)"); decreaseSanity(10); } });
+                    
+                    opts.push({ text: "给予“蓝发诅咒人偶”", req: () => hasItem("蓝发诅咒人偶"), action: () => { 
+                        log("骷髅看到人偶狂喜：“就是他！就是这个蓝毛废物！我要杀了他！”"); 
+                        log("他激动地扔掉了打火机，开始疯狂攻击人偶。");
+                        removeItem("蓝发诅咒人偶"); // 消耗人偶
+                        addItem("打火机"); 
+                        state.flags.skeletonDistracted = true; 
+                    }});
+                }
+                opts.push({ text: "返回走廊", target: 'hallway' });
+                return opts;
+            }
+        },
+        bathroom: {
+            title: "公共浴室",
+            render: () => {
+                let html = `<div class="char-container"><div class="char-box"><span class="char-icon">🐸👑</span><span class="char-name">大蛤蟆(父)</span></div><div class="char-box"><span class="char-icon">🐸👶</span><span class="char-name">小蛤蟆(子)</span></div></div>`;
+                html += `<div class="scene-desc">${state.flags.bathroomChaos ? "蛤蟆父子相残，地上一片狼藉。大蛤蟆的嘴里掉出了金牙。" : "房间里弥漫着滚烫的水蒸气。大蛤蟆霸占浴缸。"}</div>`;
+                return html;
+            },
+            getOptions: () => {
+                if(state.isBlackened) return [{ text: "[暴力] 炸掉下水道", req:()=>hasItem("打火机"), action:()=>{ log("轰！蛤蟆炸碎了。获得金牙。"); addItem("带血的金牙"); state.flags.bathroomChaos=true; }}, { text: "返回", target: 'hallway' }];
+                
+                let opts = [];
+                // 环境交互：融化冰块 (无损耗)
+                if(hasItem("冰冻的钥匙")) {
+                    opts.push({ text: "用热水融化冰块", action: () => { 
+                        log("你把冰块放在热水下冲洗。冰化了，露出了里面的钥匙。(打火机得以保留)");
+                        removeItem("冰冻的钥匙"); // 消耗冰块
+                        addItem("生锈钥匙"); 
+                    }});
+                }
+
+                if(!state.flags.bathroomChaos) {
+                    opts.push({ text: "伸手拿金牙", action: () => { log("差点被咬断手！"); decreaseSanity(25); } });
+                    opts.push({ text: "播放“兔兔的录像带”", req: () => hasItem("兔兔的录像带"), action: () => { 
+                        log("小蛤蟆看到屏幕里的“妈妈”，发狂挖了大蛤蟆的眼。"); 
+                        removeItem("兔兔的录像带"); // 消耗录像带
+                        addItem("带血的金牙"); 
+                        state.flags.bathroomChaos = true; 
+                    }});
+                }
+                opts.push({ text: "返回走廊", target: 'hallway' });
+                return opts;
+            }
+        },
+        entrance: {
+            title: "公寓出口",
+            render: () => `<div class="char-container"><div class="char-box"><span class="char-icon">🐢🗿</span><span class="char-name">老鳖</span></div></div><div class="scene-desc">老鳖守在这里。旁边是焚化炉。</div>`,
+            getOptions: () => {
+                if(state.isBlackened) return [{ text: "【结局C】同归于尽", target: 'ending_c' }];
+                return [
+                    { text: "强行闯关", action: () => { log("老鳖纹丝不动。"); decreaseSanity(10); } },
+                    { text: "【结局A】烧毁录像带", req: () => hasItem("兔兔的录像带") && hasItem("打火机"), target: 'ending_a' },
+                    { text: "【结局B】献祭金牙", req: () => hasItem("带血的金牙"), target: 'ending_b' },
+                    { text: "返回", target: 'hallway' }
+                ];
+            }
+        },
+        ending_a: {
+            title: "结局 A",
+            render: () => `<div class="char-icon" style="font-size:5em">🌅</div><div class="scene-desc">你点燃了录像带，烧毁了羞辱的源头。<br>老鳖为你让路。雨停了。<br>你没有复仇，但你找回了自己。</div>`,
+            onEnter: () => {
+                unlockAchievement('A');
+                removeItem("兔兔的录像带"); // 结局消耗
+            },
+            options: [{ text: "查看收藏", action: () => showGallery() }, { text: "重置游戏", action: () => resetGame(true) }]
+        },
+        ending_b: {
+            title: "结局 B",
+            render: () => `<div class="char-icon" style="font-size:5em">👹</div><div class="scene-desc">你献祭了金牙，学会了这里的规则。<br>你踢开了老鼠，成为了新的管理员。<br>你的眼睛变成了红色。</div>`,
+            onEnter: () => {
+                unlockAchievement('B');
+                removeItem("带血的金牙"); // 结局消耗
+            },
+            options: [{ text: "查看收藏", action: () => showGallery() }, { text: "重置游戏", action: () => resetGame(true) }]
+        },
+        ending_c: {
+            title: "结局 C",
+            render: () => `<div class="char-icon" style="font-size:5em; color:red">🔥</div><div class="scene-desc" style="color:red">煤气爆炸吞噬了一切。<br>霸凌者、受害者、旁观者，都在火中平等了。</div>`,
+            onEnter: () => unlockAchievement('C'),
+            options: [{ text: "查看收藏", action: () => showGallery() }, { text: "重置游戏", action: () => resetGame(true) }]
+        }
+    };
+
+    // --- 引擎函数 ---
+
+    function init() { render(); }
+
+    function render() {
+        const scene = scenes[state.location];
+        if (scene.onEnter) scene.onEnter();
+
+        document.getElementById('location-name').innerText = scene.title;
+        const sanMeter = document.getElementById('sanity-meter');
+        sanMeter.innerText = "SAN: " + state.sanity;
+        if(state.sanity <= 20 || state.isBlackened) sanMeter.classList.add('danger-text');
+        else sanMeter.classList.remove('danger-text');
+        
+        if (state.isBlackened) document.body.classList.add('blackened');
+        else document.body.classList.remove('blackened');
+
+        let html = `<div class="scene-title">${scene.title}</div>`;
+        if (scene.render) html += scene.render();
+        else html += `<div class="scene-desc">${scene.desc}</div>`;
+
+        html += `<div class="interact-area">`;
+        const opts = scene.getOptions ? scene.getOptions() : scene.options;
+        if (opts) {
+            opts.forEach((opt, index) => {
+                if (opt.req && !opt.req()) return;
+                html += `<button class="btn" onclick="executeOption('${state.location}', ${index})">${opt.text}</button>`;
+            });
+        }
+        html += `</div>`;
+        
+        document.getElementById('scene-display').innerHTML = html;
+        renderInventory();
+    }
+
+    window.executeOption = function(loc, idx) {
+        const scene = scenes[loc];
+        const opts = scene.getOptions ? scene.getOptions() : scene.options;
+        const opt = opts[idx];
+        if (opt.action) opt.action();
+        if (opt.target) state.location = opt.target;
+        render();
+    }
+
+    function decreaseSanity(val) {
+        if (state.isBlackened) return;
+        state.sanity -= val;
+        document.getElementById('game-container').classList.add('shake-screen');
+        setTimeout(() => document.getElementById('game-container').classList.remove('shake-screen'), 300);
+        if (state.sanity <= 0) {
+            state.sanity = 0;
+            document.getElementById('death-overlay').style.display = 'flex';
+        }
+        render();
+    }
+
+    function addItem(name) {
+        state.inventory.push(name);
+        log(`获得物品: [${name}]`);
+        renderInventory();
+    }
+    
+    function removeItem(name) {
+        const idx = state.inventory.indexOf(name);
+        if (idx > -1) state.inventory.splice(idx, 1);
+    }
+    
+    function hasItem(name) { return state.inventory.includes(name); }
+
+    window.selectItem = function(name) {
+        if (!state.selectedItem) {
+            state.selectedItem = name;
+            document.getElementById('combine-msg').innerText = `已选中 [${name}]，请点击另一个物品进行合成...`;
+        } else if (state.selectedItem === name) {
+            state.selectedItem = null;
+            document.getElementById('combine-msg').innerText = "点击物品选择";
+        } else {
+            tryCombine(state.selectedItem, name);
+        }
+        renderInventory();
+    };
+
+    function tryCombine(item1, item2) {
+        const key = item1 + "+" + item2;
+        const recipe = recipes[key];
+        
+        if (recipe) {
+            log(`合成成功！${recipe.msg}`);
+            // 默认移除两个原料，添加结果
+            removeItem(item1);
+            removeItem(item2);
+            addItem(recipe.result);
+            state.selectedItem = null;
+            document.getElementById('combine-msg').innerText = "合成成功！";
+        } else {
+            log("这两个物品无法组合。");
+            state.selectedItem = null;
+            document.getElementById('combine-msg').innerText = "合成失败";
+        }
+        renderInventory();
+    }
+
+    function renderInventory() {
+        const container = document.getElementById('inventory');
+        container.innerHTML = "";
+        state.inventory.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'item' + (state.selectedItem === item ? ' selected' : '');
+            div.innerText = item;
+            div.onclick = () => selectItem(item);
+            container.appendChild(div);
+        });
+    }
+
+    function log(msg) {
+        const l = document.getElementById('log');
+        l.innerHTML += `<div>> ${msg}</div>`;
+        l.scrollTop = l.scrollHeight;
+    }
+
+    window.openSaveMenu = function() {
+        if(state.sanity <= 0 && !state.isBlackened) return;
+        renderSlots('save');
+        document.getElementById('save-load-overlay').style.display = 'flex';
+    }
+
+    window.openLoadMenu = function() {
+        renderSlots('load');
+        document.getElementById('save-load-overlay').style.display = 'flex';
+    }
+
+    function renderSlots(mode) {
+        const container = document.getElementById('sl-slots');
+        document.getElementById('sl-title').innerText = mode === 'save' ? "选择存档位置 (覆盖)" : "读取进度";
+        container.innerHTML = "";
+        for(let i=1; i<=3; i++) {
+            const key = `rusty_save_${i}`;
+            const data = localStorage.getItem(key);
+            let txt = `<span style="color:#444">-- 空槽位 --</span>`;
+            if (data) {
+                const p = JSON.parse(data);
+                txt = `<span>SAN: ${p.sanity} | ${p.timestamp}</span>`;
+            }
+            const btn = document.createElement('div');
+            btn.className = 'slot-btn';
+            btn.innerHTML = `<span>槽位 ${i}</span>${txt}`;
+            btn.onclick = () => {
+                if (mode === 'save') {
+                    state.timestamp = new Date().toLocaleString();
+                    localStorage.setItem(key, JSON.stringify(state));
+                    log(`已保存至槽位 ${i}`);
+                    closeOverlay('save-load-overlay');
+                } else {
+                    if (data) {
+                        state = JSON.parse(data);
+                        log(`读取槽位 ${i} 成功`);
+                        document.getElementById('death-overlay').style.display = 'none';
+                        render();
+                        closeOverlay('save-load-overlay');
+                    }
+                }
+            };
+            container.appendChild(btn);
+        }
+    }
+
+    window.closeOverlay = (id) => document.getElementById(id).style.display = 'none';
+
+    function unlockAchievement(type) {
+        achievements[type] = true;
+        localStorage.setItem('rusty_achievements', JSON.stringify(achievements));
+    }
+
+    window.showGallery = function() {
+        const c = document.getElementById('gallery-content');
+        c.innerHTML = "";
+        ['A','B','C'].forEach(t => {
+            const unlocked = achievements[t];
+            c.innerHTML += `
+                <div class="gallery-card ${unlocked?'unlocked':''}">
+                    <span class="end-icon">${t==='A'?'🌅':(t==='B'?'👹':'🔥')}</span>
+                    <h3>结局 ${t}</h3>
+                    <p>${t==='A'?'破晓':(t==='B'?'轮回':'灰烬')}</p>
+                </div>`;
+        });
+        document.getElementById('gallery-overlay').style.display = 'flex';
+    }
+
+    window.resetGame = function(force) {
+        if(force || confirm("确认重置？")) {
+            state = JSON.parse(JSON.stringify(defaultState));
+            document.body.className = '';
+            document.getElementById('death-overlay').style.display = 'none';
+            document.getElementById('combine-msg').innerText = "点击物品选择";
+            log("游戏已重置。");
+            render();
+        }
+    }
+
+    window.chooseDarkness = function() {
+        document.getElementById('death-overlay').style.display = 'none';
+        state.isBlackened = true; state.sanity = -666;
+        log("警告：人性已泯灭。");
+        render();
+    }
+
+    init();
+</script>
+</body>
+</html>
